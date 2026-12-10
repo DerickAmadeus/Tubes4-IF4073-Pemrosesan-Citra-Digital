@@ -6,14 +6,17 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 
-def draw_box(img: np.ndarray, box, text: str, color=(0, 170, 0)) -> np.ndarray:
+def draw_box(img: np.ndarray, box, text: str, color=(0, 170, 0), label_below: bool = False) -> np.ndarray:
     out = img.copy()
     x1, y1, x2, y2 = (int(round(v)) for v in box)
     thick = max(2, round(max(out.shape[:2]) / 300))
     cv2.rectangle(out, (x1, y1), (x2, y2), color, thick)
     scale = max(0.5, max(out.shape[:2]) / 900)
     (tw, th), base = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
-    ty = max(y1, th + base + 4)
+    if label_below:
+        ty = min(y2 + th + base + 4, out.shape[0])
+    else:
+        ty = max(y1, th + base + 4)
     cv2.rectangle(out, (x1, ty - th - base - 4), (x1 + tw + 6, ty), color, -1)
     cv2.putText(out, text, (x1 + 3, ty - base - 2), cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), thick)
     return out

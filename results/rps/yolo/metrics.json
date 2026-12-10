@@ -1,0 +1,12 @@
+{
+  "n_test": 69,
+  "accuracy": 0.927536231884058,
+  "macro_f1": 0.9345863818574273,
+  "n_tidak_terdeteksi": 1,
+  "waktu_ms_mean": 29.841262318676446,
+  "waktu_ms_median": 29.524300000048243,
+  "conf_threshold": 0.05,
+  "iou_threshold": 0.7,
+  "mAP50": 0.9013289920663553,
+  "mAP50-95": 0.610623875368001
+}

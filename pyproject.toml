@@ -9,7 +9,7 @@ dependencies = [
     "numpy>=2.5.5",
     "opencv-python>=5.1.0.95",
     "scikit-image>=0.26.0",
-    "scikit-learn>=1.9.1",
+    "scikit-learn>=1.9.1,<1.11",  # SVC(probability=True) dihapus di 1.11
     "torch>=2.14,<2.15",
     "torchvision",
     "ultralytics>=8.4.231",

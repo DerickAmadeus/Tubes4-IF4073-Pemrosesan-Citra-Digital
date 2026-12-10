@@ -1344,7 +1344,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "opencv-python", specifier = ">=5.1.0.95" },
     { name = "scikit-image", specifier = ">=0.26.0" },
-    { name = "scikit-learn", specifier = ">=1.9.1" },
+    { name = "scikit-learn", specifier = ">=1.9.1,<1.11" },
     { name = "torch", marker = "sys_platform != 'linux' and sys_platform != 'win32'", specifier = ">=2.14,<2.15" },
     { name = "torch", marker = "sys_platform == 'linux' or sys_platform == 'win32'", specifier = ">=2.14,<2.15", index = "https://download.pytorch.org/whl/cu126" },
     { name = "torchvision", marker = "sys_platform != 'linux' and sys_platform != 'win32'" },

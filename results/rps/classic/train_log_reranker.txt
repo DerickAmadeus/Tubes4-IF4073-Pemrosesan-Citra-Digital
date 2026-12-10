@@ -1,0 +1,8 @@
+train=483 valid=138
+[1/3] detektor tangan (HOG + SVM linear)
+  memakai detektor dari model tersimpan
+[2/3] re-ranker (SVM RBF, 4 kelas)
+  data re-ranker: (17130, 2219), per kelas [ 1786  1984  1768 11592]
+[3/3] evaluasi valid
+  valid accuracy = 0.775
+model disimpan ke C:\Users\ASUS\Desktop\ITB\Semester 7\PeCeDe\Tubes 4\models\classic\rps_classic.joblib (593 s)

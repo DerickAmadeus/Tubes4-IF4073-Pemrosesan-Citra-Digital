@@ -44,6 +44,33 @@ def window_features(patch: np.ndarray) -> np.ndarray:
     )
 
 
+def candidate_features(img: np.ndarray, box, flip: bool = False) -> np.ndarray:
+    # fitur re-ranker: HOG + kulit jendela, HOG kasar + kulit konteks 2x, posisi & ukuran
+    patch = crop_square(img, box, WIN)
+    ctx = crop_square(img, scale_box(box, 2.0), WIN)
+    if flip:
+        patch, ctx = cv2.flip(patch, 1), cv2.flip(ctx, 1)
+    h, w = img.shape[:2]
+    cx = (box[0] + box[2]) / 2 / w
+    cy = (box[1] + box[3]) / 2 / h
+    size = (box[2] - box[0]) / min(h, w)
+    ctx_hog = hog(
+        cv2.cvtColor(ctx, cv2.COLOR_BGR2GRAY),
+        orientations=ORIENT,
+        pixels_per_cell=(16, 16),
+        cells_per_block=(BLOCK, BLOCK),
+        block_norm="L2-Hys",
+    )
+    return np.concatenate(
+        [
+            window_features(patch),
+            ctx_hog,
+            skin_cells(ctx).ravel(),
+            np.array([1 - cx if flip else cx, cy, size]) * 3,
+        ]
+    ).astype(np.float32)
+
+
 def hog_image(patch: np.ndarray) -> np.ndarray:
     gray = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY)
     _, vis = hog(
@@ -63,6 +90,13 @@ def square_box(box) -> tuple[float, float, float, float]:
     side = max(x2 - x1, y2 - y1)
     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
     return (cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2)
+
+
+def scale_box(box, factor: float) -> tuple[float, float, float, float]:
+    x1, y1, x2, y2 = box
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    hw, hh = (x2 - x1) * factor / 2, (y2 - y1) * factor / 2
+    return (cx - hw, cy - hh, cx + hw, cy + hh)
 
 
 def crop_square(img: np.ndarray, box, size: int = WIN) -> np.ndarray:

@@ -85,11 +85,13 @@ def save_examples(samples, rows, classes, out_dir, n=6):
                        ("salah", lambda s, r: r["pred"] != s.class_id)]:
         d = out_dir / f"contoh_{kind}"
         d.mkdir(parents=True, exist_ok=True)
-        picked = [(s, r) for s, r in zip(samples, rows) if cond(s, r)][:n]
+        picked = [(s, r) for s, r in zip(samples, rows) if cond(s, r)]
+        if kind == "benar":
+            picked = picked[:n]  # semua prediksi salah disimpan untuk analisis
         for s, r in picked:
             img = read_image(s.image_path)
             h, w = img.shape[:2]
-            img = draw_box(img, yolo_to_xyxy(s.bbox, w, h), f"GT: {classes[s.class_id]}", (200, 120, 0))
+            img = draw_box(img, yolo_to_xyxy(s.bbox, w, h), f"GT: {classes[s.class_id]}", (200, 120, 0), label_below=True)
             if r["box"] is not None:
                 lbl = classes[r["pred"]] if r["pred"] != NO_PRED else "?"
                 img = draw_box(img, r["box"], f"{lbl} {r['conf']:.2f}", (0, 170, 0) if kind == "benar" else (0, 0, 220))

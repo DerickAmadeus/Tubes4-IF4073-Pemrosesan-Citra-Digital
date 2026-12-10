@@ -27,7 +27,7 @@ def main():
     ap.add_argument("--model", default="yolo11s.pt")
     ap.add_argument("--epochs", type=int, default=100)
     ap.add_argument("--imgsz", type=int, default=640)
-    ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--batch", type=int, default=8)  # batch 16 kehabisan VRAM di GPU 4 GB
     ap.add_argument("--patience", type=int, default=25)
     ap.add_argument("--device", default=None)
     args = ap.parse_args()
