@@ -10,3 +10,6 @@ __pycache__/
 models/yolo/pretrained/
 results/yolo_runs/
 *.cache
+
+# bobot yang diunduh otomatis Ultralytics ke root (AMP check)
+/*.pt
