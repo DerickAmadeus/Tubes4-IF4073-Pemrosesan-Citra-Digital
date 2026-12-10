@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+
+# dataset (unduh dari link resmi, ekstrak ke data/)
+# data/*
+# !data/.gitkeep
+
+# bobot pretrained & folder run Ultralytics (best.pt tetap di-commit di models/yolo/)
+models/yolo/pretrained/
+results/yolo_runs/
+*.cache
