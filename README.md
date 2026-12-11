@@ -17,8 +17,8 @@ Model yang dipakai (sudah ada di repo, tidak perlu training ulang):
 
 | Berkas | Isi |
 |---|---|
-| `models/classic/rps_classic.joblib` | Metode klasik RPS: detektor HOG + SVM linear dan re-ranker SVM RBF |
-| `models/yolo/rps_best.pt` | YOLO11s (pretrained COCO) hasil fine-tuning pada train set RPS |
+| `models/classic/rps_classic.joblib` | Metode klasik RPS: detektor HOG + SVM linear, re-ranker SVM RBF, flip TTA |
+| `models/yolo/rps_best.pt` | YOLO26s (pretrained COCO) hasil fine-tuning pada train set RPS |
 
 ## Instalasi
 
@@ -73,19 +73,26 @@ Tekan `q` atau `Esc` untuk keluar. Opsi lain: `--camera 1` (kamera lain), `--con
 Hanya train set yang dipakai untuk melatih; valid set untuk memilih parameter/checkpoint.
 
 ```bash
-uv run scripts/train_classic_rps.py                    # ~30 menit di CPU
-uv run scripts/train_classic_rps.py --reuse-detector   # latih ulang re-ranker saja (~10 menit)
-uv run scripts/train_yolo.py --task rps                # ~55 menit di RTX 3050 Ti (100 epoch)
+uv run scripts/train_classic_rps.py                          # detektor + re-ranker, ~30 menit di CPU
+uv run scripts/train_classic_rps.py --reuse-detector         # re-ranker saja, detektor dari model yang ada (~8 menit)
+uv run scripts/train_yolo.py --task rps --model yolo26s.pt   # ~42 menit di RTX 3050 Ti (100 epoch)
 ```
 
-Bobot pretrained `yolo11s.pt` diunduh otomatis ke `models/yolo/pretrained/`.
+Bobot pretrained (`yolo26s.pt`, `yolo11s.pt`, dst.) diunduh otomatis ke `models/yolo/pretrained/`.
+
+Hyperparameter tuning (semua dinilai di valid set):
+
+```bash
+uv run scripts/tune_classic_rps.py --jobs 8   # grid re-ranker klasik, hasil di results/rps/classic/
+uv run scripts/tune_yolo.py                   # 5 varian YOLO (~5 jam), hasil di results/rps/yolo/tuning.csv
+```
 
 ## Hasil (test set)
 
-| Permasalahan | Metode | Accuracy | Macro F1 | Waktu/citra |
-|---|---|---|---|---|
-| Rock-paper-scissors | Klasik (CPU) | 0.797 | 0.796 | ~598 ms |
-| Rock-paper-scissors | YOLO11s (GPU) | 0.928 | 0.935 | ~30 ms |
+| Permasalahan | Metode | Accuracy | Macro F1 | mAP50 | mAP50-95 | Waktu/citra |
+|---|---|---|---|---|---|---|
+| Rock-paper-scissors | Klasik (CPU) | 0.797 | 0.796 | - | - | ~646 ms |
+| Rock-paper-scissors | YOLO26s (GPU / CPU) | 0.928 | 0.934 | 0.906 | 0.628 | ~30 ms / ~113 ms |
 
 Detail: [results/rps/ringkasan.md](results/rps/ringkasan.md).
 
@@ -122,6 +129,8 @@ Tubes 4/
 │   ├── train_classic_rps.py
 │   ├── train_classic_cards.py
 │   ├── train_yolo.py
+│   ├── tune_classic_rps.py
+│   ├── tune_yolo.py
 │   └── evaluate.py
 ├── data/                         # dataset
 ├── models/                       # model terlatih (classic/, yolo/)

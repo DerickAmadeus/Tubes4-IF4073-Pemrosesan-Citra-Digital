@@ -22,6 +22,16 @@ class ClassicResult:
     steps: dict[str, np.ndarray] = field(default_factory=dict)  # citra hasil antara
 
 
+class RerankerEnsemble:
+    """Rata-rata probabilitas beberapa re-ranker yang dilatih dengan seed sampling berbeda."""
+
+    def __init__(self, models):
+        self.models = models
+
+    def predict_proba(self, X):
+        return np.mean([m.predict_proba(X) for m in self.models], axis=0)
+
+
 def preprocess(img: np.ndarray, max_side: int = config.CLASSIC_MAX_SIDE):
     h, w = img.shape[:2]
     scale = min(1.0, max_side / max(h, w))
@@ -36,12 +46,13 @@ class RPSClassicRecognizer:
     """
 
     def __init__(self, detector: HandDetector, reranker, classes=config.RPS_CLASSES,
-                 top_k: int = 30, min_hand: float = 0.0):
+                 top_k: int = 30, min_hand: float = 0.0, tta: bool = True):
         self.detector = detector
         self.reranker = reranker
         self.classes = list(classes)
         self.top_k = top_k
         self.min_hand = min_hand
+        self.tta = tta  # rata-rata prediksi kandidat asli & cerminannya
 
     def save(self, path):
         joblib.dump(
@@ -54,6 +65,7 @@ class RPSClassicRecognizer:
                 "classes": self.classes,
                 "top_k": self.top_k,
                 "min_hand": self.min_hand,
+                "tta": self.tta,
             },
             path,
         )
@@ -63,7 +75,7 @@ class RPSClassicRecognizer:
         d = joblib.load(path)
         weights = np.concatenate([d["det_w_hog"].ravel(), d["det_w_skin"].ravel()])
         det = HandDetector(weights, d["det_bias"], *d["det_fracs"])
-        return cls(det, d["reranker"], d["classes"], d["top_k"], d["min_hand"])
+        return cls(det, d["reranker"], d["classes"], d["top_k"], d["min_hand"], d.get("tta", False))
 
     def predict(self, img: np.ndarray, with_steps: bool = False) -> ClassicResult:
         small, scale = preprocess(img)
@@ -71,6 +83,9 @@ class RPSClassicRecognizer:
         if not cands:
             return ClassicResult(-1, "tidak terdeteksi", 0.0, None)
         proba = self.reranker.predict_proba(np.array([candidate_features(small, c.box) for c in cands]))
+        if self.tta:
+            flipped = np.array([candidate_features(small, c.box, flip=True) for c in cands])
+            proba = (proba + self.reranker.predict_proba(flipped)) / 2
         hand = 1 - proba[:, BG]
         best = int(hand.argmax())
         cls_id = int(proba[best, :BG].argmax())

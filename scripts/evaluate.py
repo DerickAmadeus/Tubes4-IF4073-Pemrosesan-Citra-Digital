@@ -6,6 +6,7 @@ Contoh: uv run scripts/evaluate.py --task rps --method all
 import argparse
 import csv
 import json
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -42,7 +43,7 @@ def run_classic(task, samples):
 
 
 def select_yolo_conf(rec, valid_samples, n_classes):
-    # conf threshold dipilih pada valid set: yang memaksimalkan accuracy top-1
+    # conf threshold dipilih pada valid set: yang memaksimalkan accuracy top-1 -> (conf, accuracy)
     dets = [rec.detect(read_image(s.image_path), conf=0.001) for s in valid_samples]
     y = [s.class_id for s in valid_samples]
     best = None
@@ -51,7 +52,7 @@ def select_yolo_conf(rec, valid_samples, n_classes):
         acc = evaluate(y, pred, n_classes)["accuracy"]
         if best is None or acc > best[1]:
             best = (conf, acc)
-    return best[0]
+    return best
 
 
 def run_yolo(task, samples, device):
@@ -59,7 +60,7 @@ def run_yolo(task, samples, device):
 
     t = TASKS[task]
     rec = YoloRecognizer(t["yolo"], device=device)
-    rec.conf = select_yolo_conf(rec, load_split(t["dir"], "valid"), len(t["classes"]))
+    rec.conf, _ = select_yolo_conf(rec, load_split(t["dir"], "valid"), len(t["classes"]))
     rec.warmup()
     rows = []
     for s in samples:
@@ -84,7 +85,8 @@ def save_examples(samples, rows, classes, out_dir, n=6):
     for kind, cond in [("benar", lambda s, r: r["pred"] == s.class_id),
                        ("salah", lambda s, r: r["pred"] != s.class_id)]:
         d = out_dir / f"contoh_{kind}"
-        d.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(d, ignore_errors=True)  # buang contoh dari run sebelumnya
+        d.mkdir(parents=True)
         picked = [(s, r) for s, r in zip(samples, rows) if cond(s, r)]
         if kind == "benar":
             picked = picked[:n]  # semua prediksi salah disimpan untuk analisis

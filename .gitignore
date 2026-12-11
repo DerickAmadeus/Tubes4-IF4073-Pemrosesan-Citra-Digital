@@ -13,3 +13,6 @@ results/yolo_runs/
 
 # bobot yang diunduh otomatis Ultralytics ke root (AMP check)
 /*.pt
+
+# cache tuning
+.cache/

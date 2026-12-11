@@ -22,7 +22,7 @@ from sklearn.svm import SVC, LinearSVC
 from src import config
 from src.classic.rps.detector import HandDetector
 from src.classic.rps.features import candidate_features, crop_square, iou, square_box, window_features
-from src.classic.rps.recognizer import BG, RPSClassicRecognizer, preprocess
+from src.classic.rps.recognizer import BG, RerankerEnsemble, RPSClassicRecognizer, preprocess
 from src.common.dataset import load_split, read_image, yolo_to_xyxy
 
 
@@ -59,7 +59,7 @@ def detector_recall(det, data, k):
     return hits1 / len(data), hitk / len(data)
 
 
-def train_detector(train, valid, rounds, C, top_k, rng):
+def train_detector(train, valid, rounds, C, top_k, hard_per_image, rng):
     pos, neg = [], []
     for img, _, gt, _ in train:
         for box in [gt] + [jitter(rng, gt, (0.9, 1.1), 0.08) for _ in range(3)]:
@@ -88,7 +88,7 @@ def train_detector(train, valid, rounds, C, top_k, rng):
                 if iou(boxes[i], gt) < 0.3:
                     hard.append(window_features(crop_square(img, boxes[i])))
                     k += 1
-                    if k == 8:
+                    if k == hard_per_image:
                         break
         neg += hard
         det = fit_detector(pos, neg, C)
@@ -97,12 +97,12 @@ def train_detector(train, valid, rounds, C, top_k, rng):
     return det
 
 
-def train_reranker(train, det, top_k, C, n_pca, n_bg, rng):
+def train_reranker(train, cands, C, n_pca, n_bg, rng):
     X, y = [], []
-    for img, c, gt, _ in train:
+    for (img, c, gt, _), dets in zip(train, cands):
         hand_boxes = [gt] + [jitter(rng, gt, (0.85, 1.15), 0.1) for _ in range(3)]
         bg_boxes = []
-        for d in det.detect(img, top_k=top_k, nms_iou=0.5):
+        for d in dets:
             v = iou(d.box, gt)
             if v >= 0.5:
                 hand_boxes.append(d.box)
@@ -128,12 +128,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mining-rounds", type=int, default=4)
     ap.add_argument("--det-C", type=float, default=0.01)
-    ap.add_argument("--top-k", type=int, default=30)
+    ap.add_argument("--top-k", type=int, default=50)
     ap.add_argument("--rerank-C", type=float, default=3.0)
-    ap.add_argument("--pca", type=int, default=256)
+    ap.add_argument("--pca", type=int, default=128)
     ap.add_argument("--bg-per-image", type=int, default=25)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--reuse-detector", action="store_true", help="pakai detektor dari model tersimpan")
+    ap.add_argument("--hard-per-image", type=int, default=8)
+    ap.add_argument("--ensemble", type=int, default=1, help="jumlah re-ranker (seed sampling berbeda)")
+    ap.add_argument("--no-tta", action="store_true", help="matikan flip TTA saat inferensi")
+    ap.add_argument("--reuse-detector", nargs="?", const=str(config.RPS_CLASSIC_MODEL), default=None,
+                    metavar="MODEL", help="pakai detektor dari model tersimpan")
+    ap.add_argument("--out", default=str(config.RPS_CLASSIC_MODEL))
     args = ap.parse_args()
 
     t0 = time.time()
@@ -142,15 +147,20 @@ def main():
 
     print("[1/3] detektor tangan (HOG + SVM linear)")
     if args.reuse_detector:
-        det = RPSClassicRecognizer.load(config.RPS_CLASSIC_MODEL).detector
-        print("  memakai detektor dari model tersimpan")
+        det = RPSClassicRecognizer.load(args.reuse_detector).detector
+        print(f"  memakai detektor dari {args.reuse_detector}")
     else:
-        det = train_detector(train, valid, args.mining_rounds, args.det_C, args.top_k, random.Random(args.seed))
+        det = train_detector(train, valid, args.mining_rounds, args.det_C, args.top_k, args.hard_per_image,
+                             random.Random(args.seed))
 
     print("[2/3] re-ranker (SVM RBF, 4 kelas)")
-    reranker = train_reranker(train, det, args.top_k, args.rerank_C, args.pca, args.bg_per_image,
-                              random.Random(args.seed + 1))
-    rec = RPSClassicRecognizer(det, reranker, top_k=args.top_k)
+    cands = [det.detect(img, top_k=args.top_k, nms_iou=0.5) for img, _, _, _ in train]
+    rerankers = [
+        train_reranker(train, cands, args.rerank_C, args.pca, args.bg_per_image, random.Random(args.seed + 1 + i))
+        for i in range(args.ensemble)
+    ]
+    reranker = rerankers[0] if args.ensemble == 1 else RerankerEnsemble(rerankers)
+    rec = RPSClassicRecognizer(det, reranker, top_k=args.top_k, tta=not args.no_tta)
 
     print("[3/3] evaluasi valid")
     correct = 0
@@ -158,9 +168,10 @@ def main():
         correct += rec.predict(read_image(path)).class_id == c
     print(f"  valid accuracy = {correct / len(valid):.3f}")
 
-    config.RPS_CLASSIC_MODEL.parent.mkdir(parents=True, exist_ok=True)
-    rec.save(config.RPS_CLASSIC_MODEL)
-    print(f"model disimpan ke {config.RPS_CLASSIC_MODEL} ({time.time() - t0:.0f} s)")
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    rec.save(out)
+    print(f"model disimpan ke {out} ({time.time() - t0:.0f} s)")
 
 
 if __name__ == "__main__":
