@@ -24,21 +24,27 @@ def draw_box(img: np.ndarray, box, text: str, color=(0, 170, 0), label_below: bo
 
 def plot_confusion_matrix(cm: np.ndarray, class_names: list[str], title: str, path, no_pred_col=True):
     cols = class_names + (["(tidak\nterdeteksi)"] if no_pred_col else [])
-    size = max(4.5, 0.28 * len(cols) + 2)
+    n_cols = len(cols)
+    size = max(4.5, (0.42 if n_cols > 12 else 0.28) * n_cols + 2)
     fig, ax = plt.subplots(figsize=(size + 1, size))
     im = ax.imshow(cm, cmap="Blues")
     fig.colorbar(im, ax=ax, fraction=0.046)
-    ax.set_xticks(range(len(cols)), cols, rotation=90 if len(cols) > 10 else 0)
-    ax.set_yticks(range(len(class_names)), class_names)
+    tick_fs = 7 if n_cols > 20 else 10
+    ax.set_xticks(range(n_cols), cols, rotation=90 if n_cols > 10 else 0, fontsize=tick_fs)
+    ax.set_yticks(range(len(class_names)), class_names, fontsize=tick_fs)
     ax.set_xlabel("Prediksi")
     ax.set_ylabel("Ground truth")
     ax.set_title(title)
-    if len(cols) <= 12:
-        thresh = cm.max() / 2 if cm.max() else 0.5
-        for i in range(cm.shape[0]):
-            for j in range(cm.shape[1]):
-                ax.text(j, i, int(cm[i, j]), ha="center", va="center",
-                        color="white" if cm[i, j] > thresh else "black")
+    cell_fs = max(5, min(10, 180 / max(n_cols, 1)))
+    thresh = cm.max() / 2 if cm.max() else 0.5
+    for i in range(cm.shape[0]):
+        for j in range(cm.shape[1]):
+            val = int(cm[i, j])
+            if n_cols <= 12 or val > 0:
+                ax.text(
+                    j, i, val, ha="center", va="center", fontsize=cell_fs,
+                    color="white" if cm[i, j] > thresh else "black",
+                )
     fig.tight_layout()
-    fig.savefig(path, dpi=150)
+    fig.savefig(path, dpi=200)
     plt.close(fig)

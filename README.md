@@ -101,8 +101,8 @@ uv run scripts/tune_yolo_cards.py                   # varian YOLO Cards, hasil d
 |---|---|---|---|---|---|---|
 | Rock-paper-scissors | Klasik (CPU) | 0.797 | 0.796 | - | - | ~646 ms |
 | Rock-paper-scissors | YOLO26s (GPU / CPU) | 0.928 | 0.934 | 0.906 | 0.628 | ~30 ms / ~113 ms |
-| Playing-cards | Klasik (CPU) | 0.802 | 0.849 | - | - | ~45 ms |
-| Playing-cards | YOLO26s (GPU / CPU) | 1.000 | 1.000 | 1.000 | 1.000 | ~17 ms / ~257 ms |
+| Playing-cards | Klasik (CPU) | 0.802 | 0.849 | - | - | ~41 ms |
+| Playing-cards | YOLO26s (GPU / CPU) | 1.000 | 1.000 | 1.000 | 1.000 | ~17 ms / ~145 ms |
 
 Detail: [results/rps/ringkasan.md](results/rps/ringkasan.md).
 
