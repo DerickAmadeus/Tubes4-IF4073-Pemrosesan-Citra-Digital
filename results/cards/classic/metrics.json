@@ -1,0 +1,8 @@
+{
+  "n_test": 520,
+  "accuracy": 0.801923076923077,
+  "macro_f1": 0.849012461996208,
+  "n_tidak_terdeteksi": 65,
+  "waktu_ms_mean": 45.267960771721285,
+  "waktu_ms_median": 36.93675005342811
+}
