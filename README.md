@@ -92,6 +92,7 @@ Hyperparameter tuning (semua dinilai di valid set):
 uv run scripts/tune_classic_rps.py --jobs 8   # grid re-ranker klasik, hasil di results/rps/classic/
 uv run scripts/tune_classic_cards_det.py --jobs 4   # grid deteksi klasik cards, hasil di results/cards/classic/tuning_det.csv
 uv run scripts/tune_yolo.py                   # 5 varian YOLO (~5 jam), hasil di results/rps/yolo/tuning.csv
+uv run scripts/tune_yolo_cards.py                   # varian YOLO Cards, hasil di results/cards/yolo/tuning.csv
 ```
 
 ## Hasil (test set)
