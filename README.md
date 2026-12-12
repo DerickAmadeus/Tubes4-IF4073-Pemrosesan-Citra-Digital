@@ -77,10 +77,11 @@ Tekan `q` atau `Esc` untuk keluar. Opsi lain: `--camera 1` (kamera lain), `--con
 Hanya train set yang dipakai untuk melatih; valid set untuk memilih parameter/checkpoint.
 
 ```bash
-uv run scripts/train_classic_rps.py                          # detektor + re-ranker, ~30 menit di CPU
+uv run scripts/train_classic_rps.py                          # detektor + re-ranker, ~25 menit di CPU (hasil identik dengan model di repo)
 uv run scripts/train_classic_rps.py --reuse-detector         # re-ranker saja, detektor dari model yang ada (~8 menit)
 uv run scripts/train_classic_cards.py                        # deteksi + warp + SVM RBF Rank & Suit cards
 uv run scripts/train_yolo.py --task rps --model yolo26s.pt   # ~42 menit di RTX 3050 Ti (100 epoch)
+uv run scripts/train_yolo.py --task rps --model models/yolo/rps_best.pt --out none   # lanjut dari bobot yang ada
 uv run scripts/train_yolo.py --task cards --model yolo11s.pt # BELOM
 ```
 
