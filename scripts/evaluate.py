@@ -24,13 +24,18 @@ from src.common.visualization import draw_box, plot_confusion_matrix
 TASKS = {
     "rps": dict(dir=config.RPS_DIR, yaml=config.RPS_DATA_YAML, classes=config.RPS_CLASSES,
                 yolo=config.RPS_YOLO_MODEL),
+    "cards": dict(dir=config.CARDS_DIR, yaml=config.CARDS_DATA_YAML, classes=config.CARDS_CLASSES,
+                yolo=config.CARDS_YOLO_MODEL),
 }
 
 
 def run_classic(task, samples):
-    from src.classic.rps.recognizer import RPSClassicRecognizer
-
-    rec = RPSClassicRecognizer.load(config.RPS_CLASSIC_MODEL)
+    if task == "rps":
+        from src.classic.rps.recognizer import RPSClassicRecognizer
+        rec = RPSClassicRecognizer.load(config.RPS_CLASSIC_MODEL)
+    else:
+        from src.classic.cards.recognizer import CardsClassicRecognizer
+        rec = CardsClassicRecognizer.load(config.CARDS_CLASSIC_MODEL)
     rec.predict(read_image(samples[0].image_path))  # warmup
     rows = []
     for s in samples:

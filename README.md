@@ -19,6 +19,8 @@ Model yang dipakai (sudah ada di repo, tidak perlu training ulang):
 |---|---|
 | `models/classic/rps_classic.joblib` | Metode klasik RPS: detektor HOG + SVM linear, re-ranker SVM RBF, flip TTA |
 | `models/yolo/rps_best.pt` | YOLO26s (pretrained COCO) hasil fine-tuning pada train set RPS |
+| `models/classic/cards_classic.joblib` | Metode klasik Cards: deteksi kontur + warp 200x300, fitur pojok (HOG + biner + warna), SVM RBF terpisah untuk Rank (13) & Suit (4) |
+| `models/yolo/cards_best.pt` | ... |
 
 ## Instalasi
 
@@ -34,7 +36,8 @@ data/
 │   ├── data.yaml
 │   └── {train,valid,test}/{images,labels}/
 └── playing-cards/
-    └── ...
+    ├── data.yaml
+    └── {train,valid,test}/{images,labels}/
 ```
 
 ## Menjalankan
@@ -51,19 +54,20 @@ uv run main.py
 
 Menghitung accuracy, macro F1, confusion matrix, waktu per citra, dan mAP50 / mAP50-95 (YOLO).
 Hasil disimpan ke `results/<task>/<metode>/`.
+Dengan `<task>` berupa `rps` atau `cards`.
 
 ```bash
-uv run scripts/evaluate.py --task rps --method all            # klasik + YOLO
-uv run scripts/evaluate.py --task rps --method classic
-uv run scripts/evaluate.py --task rps --method yolo --device 0    # YOLO di GPU
-uv run scripts/evaluate.py --task rps --method yolo --device cpu  # YOLO di CPU
+uv run scripts/evaluate.py --task <task> --method all            # klasik + YOLO
+uv run scripts/evaluate.py --task <task> --method classic
+uv run scripts/evaluate.py --task <task> --method yolo --device 0    # YOLO di GPU
+uv run scripts/evaluate.py --task <task> --method yolo --device cpu  # YOLO di CPU
 ```
 
 ### Real-time webcam (bonus)
 
 ```bash
-uv run python -m src.yolo.realtime --task rps
-uv run python -m src.yolo.realtime --task rps --record results/rps/realtime.mp4   # sambil merekam
+uv run python -m src.yolo.realtime --task <task>
+uv run python -m src.yolo.realtime --task <task> --record results/<task>/realtime.mp4   # sambil merekam
 ```
 
 Tekan `q` atau `Esc` untuk keluar. Opsi lain: `--camera 1` (kamera lain), `--conf 0.25`.
@@ -75,8 +79,10 @@ Hanya train set yang dipakai untuk melatih; valid set untuk memilih parameter/ch
 ```bash
 uv run scripts/train_classic_rps.py                          # detektor + re-ranker, ~25 menit di CPU (hasil identik dengan model di repo)
 uv run scripts/train_classic_rps.py --reuse-detector         # re-ranker saja, detektor dari model yang ada (~8 menit)
+uv run scripts/train_classic_cards.py                        # deteksi + warp + SVM RBF Rank & Suit cards
 uv run scripts/train_yolo.py --task rps --model yolo26s.pt   # ~42 menit di RTX 3050 Ti (100 epoch)
 uv run scripts/train_yolo.py --task rps --model models/yolo/rps_best.pt --out none   # lanjut dari bobot yang ada
+uv run scripts/train_yolo.py --task cards --model yolo11s.pt # BELOM
 ```
 
 Bobot pretrained (`yolo26s.pt`, `yolo11s.pt`, dst.) diunduh otomatis ke `models/yolo/pretrained/`.
@@ -85,7 +91,9 @@ Hyperparameter tuning (semua dinilai di valid set):
 
 ```bash
 uv run scripts/tune_classic_rps.py --jobs 8   # grid re-ranker klasik, hasil di results/rps/classic/
+uv run scripts/tune_classic_cards_det.py --jobs 4   # grid deteksi klasik cards, hasil di results/cards/classic/tuning_det.csv
 uv run scripts/tune_yolo.py                   # 5 varian YOLO (~5 jam), hasil di results/rps/yolo/tuning.csv
+uv run scripts/tune_yolo_cards.py                   # varian YOLO Cards, hasil di results/cards/yolo/tuning.csv
 ```
 
 ## Hasil (test set)
@@ -94,6 +102,8 @@ uv run scripts/tune_yolo.py                   # 5 varian YOLO (~5 jam), hasil di
 |---|---|---|---|---|---|---|
 | Rock-paper-scissors | Klasik (CPU) | 0.797 | 0.796 | - | - | ~646 ms |
 | Rock-paper-scissors | YOLO26s (GPU / CPU) | 0.928 | 0.934 | 0.906 | 0.628 | ~30 ms / ~113 ms |
+| Playing-cards | Klasik (CPU) | 0.802 | 0.849 | - | - | ~41 ms |
+| Playing-cards | YOLO26s (GPU / CPU) | 1.000 | 1.000 | 1.000 | 1.000 | ~17 ms / ~145 ms |
 
 Detail: [results/rps/ringkasan.md](results/rps/ringkasan.md).
 
@@ -116,9 +126,9 @@ Tubes 4/
 │   │   │   ├── detector.py       # sliding window HOG + SVM linear
 │   │   │   └── recognizer.py     # pipeline lengkap: kandidat -> re-ranker SVM RBF
 │   │   └── cards/
-│   │       ├── card_detection.py
-│   │       ├── features.py
-│   │       └── recognizer.py
+│   │       ├── card_detection.py # deteksi kontur kartu + warp 200x300
+│   │       ├── features.py       # segmentasi rank/suit, HOG + biner + warna
+│   │       └── recognizer.py     # klasifikasi terpisah Rank (13) & Suit (4)
 │   ├── yolo/
 │   │   ├── detector.py           # inferensi YOLO (bbox, label, confidence)
 │   │   └── realtime.py           # webcam (bonus)
@@ -131,6 +141,7 @@ Tubes 4/
 │   ├── train_classic_cards.py
 │   ├── train_yolo.py
 │   ├── tune_classic_rps.py
+│   ├── tune_classic_cards_det.py
 │   ├── tune_yolo.py
 │   └── evaluate.py
 ├── data/                         # dataset
