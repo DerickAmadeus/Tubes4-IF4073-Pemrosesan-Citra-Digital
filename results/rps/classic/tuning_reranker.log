@@ -1,0 +1,18 @@
+cache siap (417 s)
+[Parallel(n_jobs=4)]: Using backend LokyBackend with 4 concurrent workers.
+[Parallel(n_jobs=4)]: Done   5 tasks      | elapsed:  3.7min
+[Parallel(n_jobs=4)]: Done  10 tasks      | elapsed:  6.9min
+[Parallel(n_jobs=4)]: Done  17 tasks      | elapsed: 14.9min
+[Parallel(n_jobs=4)]: Done  24 tasks      | elapsed: 24.6min
+[Parallel(n_jobs=4)]: Done  33 out of  36 | elapsed: 43.5min remaining:  3.9min
+[Parallel(n_jobs=4)]: Done  36 out of  36 | elapsed: 52.5min finished
+{'top_k': 50, 'C': 3, 'pca': 128, 'bg_per_image': 25, 'n_train': 17865, 'valid_acc': np.float64(0.8261), 'valid_loc': np.float64(0.6377), 'fit_s': 188}
+{'top_k': 50, 'C': 10, 'pca': 128, 'bg_per_image': 25, 'n_train': 17865, 'valid_acc': np.float64(0.8116), 'valid_loc': np.float64(0.6304), 'fit_s': 213}
+{'top_k': 50, 'C': 3, 'pca': 128, 'bg_per_image': 40, 'n_train': 25009, 'valid_acc': np.float64(0.7971), 'valid_loc': np.float64(0.6812), 'fit_s': 405}
+{'top_k': 50, 'C': 3, 'pca': 256, 'bg_per_image': 40, 'n_train': 25009, 'valid_acc': np.float64(0.7971), 'valid_loc': np.float64(0.6812), 'fit_s': 1062}
+{'top_k': 30, 'C': 3, 'pca': 256, 'bg_per_image': 40, 'n_train': 17667, 'valid_acc': np.float64(0.7971), 'valid_loc': np.float64(0.6739), 'fit_s': 375}
+{'top_k': 50, 'C': 10, 'pca': 128, 'bg_per_image': 40, 'n_train': 25009, 'valid_acc': np.float64(0.7971), 'valid_loc': np.float64(0.6739), 'fit_s': 501}
+{'top_k': 50, 'C': 10, 'pca': 256, 'bg_per_image': 40, 'n_train': 25009, 'valid_acc': np.float64(0.7971), 'valid_loc': np.float64(0.6739), 'fit_s': 928}
+{'top_k': 50, 'C': 1, 'pca': 128, 'bg_per_image': 40, 'n_train': 25009, 'valid_acc': np.float64(0.7971), 'valid_loc': np.float64(0.6449), 'fit_s': 318}
+{'top_k': 30, 'C': 10, 'pca': 256, 'bg_per_image': 40, 'n_train': 17667, 'valid_acc': np.float64(0.7899), 'valid_loc': np.float64(0.6739), 'fit_s': 395}
+{'top_k': 20, 'C': 3, 'pca': 128, 'bg_per_image': 25, 'n_train': 13065, 'valid_acc': np.float64(0.7899), 'valid_loc': np.float64(0.6377), 'fit_s': 98}

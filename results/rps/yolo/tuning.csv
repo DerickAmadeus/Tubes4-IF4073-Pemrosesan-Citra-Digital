@@ -1,0 +1,7 @@
+name,args,batch,imgsz,valid_acc,valid_conf,valid_mAP50,valid_mAP50-95,weights
+baseline,yolo11s 640 e100,8,640,0.9782608695652174,0.05,0.9841516580030015,0.7030134331889942,C:\Users\ASUS\Desktop\ITB\Semester 7\PeCeDe\Tubes 4\models\yolo\rps_best.pt
+s_832,--imgsz 832,4,832,0.9637681159420289,0.05,0.9872575257190611,0.6942141737148597,C:\Users\ASUS\Desktop\ITB\Semester 7\PeCeDe\Tubes 4\results\yolo_runs\tune_s_832\weights\best.pt
+m_640,--model yolo11m.pt,4,640,0.9855072463768116,0.05,0.994904614188255,0.6809939846533754,C:\Users\ASUS\Desktop\ITB\Semester 7\PeCeDe\Tubes 4\results\yolo_runs\tune_m_640\weights\best.pt
+26s_640,--model yolo26s.pt,8,640,0.9782608695652174,0.05,0.9985331866519985,0.7185204830993246,C:\Users\ASUS\Desktop\ITB\Semester 7\PeCeDe\Tubes 4\results\yolo_runs\tune_26s_640\weights\best.pt
+s_640_e150,--epochs 150 --patience 40,8,640,0.9855072463768116,0.05,0.9873762376237624,0.6983752572196947,C:\Users\ASUS\Desktop\ITB\Semester 7\PeCeDe\Tubes 4\results\yolo_runs\tune_s_640_e150\weights\best.pt
+s_640_aug,--set degrees=10 mixup=0.1 scale=0.6,8,640,0.9927536231884058,0.05,0.9966143259170434,0.6934509662811403,C:\Users\ASUS\Desktop\ITB\Semester 7\PeCeDe\Tubes 4\results\yolo_runs\tune_s_640_aug\weights\best.pt

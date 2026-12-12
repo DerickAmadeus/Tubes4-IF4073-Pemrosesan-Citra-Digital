@@ -1,43 +1,140 @@
 # Tubes4-IF4073-Pemrosesan-Citra-Digital
 
-```Text
+Aplikasi pengenalan objek untuk dua permasalahan, masing-masing diselesaikan dengan metode klasik dan YOLO:
+
+- **Rock-paper-scissors**: mengenali gestur batu, gunting, kertas (3 kelas).
+- **Playing cards**: mengenali kartu remi (52 kelas).
+
+## Dependensi
+
+- Python 3.14 (dipasang otomatis oleh uv dari `.python-version`)
+- [uv](https://docs.astral.sh/uv/) sebagai package manager
+- Library utama (versi persis ada di `uv.lock`): opencv-python 5.1, numpy 2.5, scikit-image 0.26,
+  scikit-learn 1.9, matplotlib 3.11, ultralytics 8.4, torch 2.14.1 + torchvision 0.29.1 (CUDA 12.6)
+- GPU opsional. torch CUDA 12.6 butuh driver NVIDIA >= 560; tanpa GPU semua tetap jalan di CPU.
+
+Model yang dipakai (sudah ada di repo, tidak perlu training ulang):
+
+| Berkas | Isi |
+|---|---|
+| `models/classic/rps_classic.joblib` | Metode klasik RPS: detektor HOG + SVM linear, re-ranker SVM RBF, flip TTA |
+| `models/yolo/rps_best.pt` | YOLO26s (pretrained COCO) hasil fine-tuning pada train set RPS |
+
+## Instalasi
+
+```bash
+uv sync
+```
+
+Dataset diletakkan di `data/` dengan struktur berikut (ekstrak `IF4073-Tugas4-Dataset.zip`):
+
+```text
+data/
+├── rock-paper-scissors/
+│   ├── data.yaml
+│   └── {train,valid,test}/{images,labels}/
+└── playing-cards/
+    └── ...
+```
+
+## Menjalankan
+
+### GUI
+
+```bash
+uv run main.py
+```
+
+> Belum diimplementasikan.
+
+### Evaluasi test set
+
+Menghitung accuracy, macro F1, confusion matrix, waktu per citra, dan mAP50 / mAP50-95 (YOLO).
+Hasil disimpan ke `results/<task>/<metode>/`.
+
+```bash
+uv run scripts/evaluate.py --task rps --method all            # klasik + YOLO
+uv run scripts/evaluate.py --task rps --method classic
+uv run scripts/evaluate.py --task rps --method yolo --device 0    # YOLO di GPU
+uv run scripts/evaluate.py --task rps --method yolo --device cpu  # YOLO di CPU
+```
+
+### Real-time webcam (bonus)
+
+```bash
+uv run python -m src.yolo.realtime --task rps
+uv run python -m src.yolo.realtime --task rps --record results/rps/realtime.mp4   # sambil merekam
+```
+
+Tekan `q` atau `Esc` untuk keluar. Opsi lain: `--camera 1` (kamera lain), `--conf 0.25`.
+
+### Training ulang (opsional)
+
+Hanya train set yang dipakai untuk melatih; valid set untuk memilih parameter/checkpoint.
+
+```bash
+uv run scripts/train_classic_rps.py                          # detektor + re-ranker, ~30 menit di CPU
+uv run scripts/train_classic_rps.py --reuse-detector         # re-ranker saja, detektor dari model yang ada (~8 menit)
+uv run scripts/train_yolo.py --task rps --model yolo26s.pt   # ~42 menit di RTX 3050 Ti (100 epoch)
+```
+
+Bobot pretrained (`yolo26s.pt`, `yolo11s.pt`, dst.) diunduh otomatis ke `models/yolo/pretrained/`.
+
+Hyperparameter tuning (semua dinilai di valid set):
+
+```bash
+uv run scripts/tune_classic_rps.py --jobs 8   # grid re-ranker klasik, hasil di results/rps/classic/
+uv run scripts/tune_yolo.py                   # 5 varian YOLO (~5 jam), hasil di results/rps/yolo/tuning.csv
+```
+
+## Hasil (test set)
+
+| Permasalahan | Metode | Accuracy | Macro F1 | mAP50 | mAP50-95 | Waktu/citra |
+|---|---|---|---|---|---|---|
+| Rock-paper-scissors | Klasik (CPU) | 0.797 | 0.796 | - | - | ~646 ms |
+| Rock-paper-scissors | YOLO26s (GPU / CPU) | 0.928 | 0.934 | 0.906 | 0.628 | ~30 ms / ~113 ms |
+
+Detail: [results/rps/ringkasan.md](results/rps/ringkasan.md).
+
+## Struktur folder
+
+```text
 Tubes 4/
-├── main.py                     # entry point GUI (uv run main.py)
-├── .gitignore
-├── README.md                   # (sudah ada sebelumnya)
-│
+├── main.py                       # entry point GUI
+├── pyproject.toml, uv.lock
 ├── src/
-│   ├── config.py               # path dataset/model, daftar kelas, threshold
+│   ├── config.py                 # path dataset/model, daftar kelas
 │   ├── common/
-│   │   ├── dataset.py          # baca split train/valid/test + label YOLO
-│   │   ├── metrics.py          # accuracy, macro F1, confusion matrix
-│   │   └── visualization.py    # gambar bbox, plot confusion matrix
+│   │   ├── dataset.py            # baca split train/valid/test + label YOLO
+│   │   ├── metrics.py            # accuracy, macro F1, confusion matrix
+│   │   └── visualization.py      # gambar bbox, plot confusion matrix
 │   ├── classic/
 │   │   ├── rps/
-│   │   │   ├── segmentation.py # pisahkan tangan dari latar belakang
-│   │   │   ├── features.py     # ekstraksi fitur (HOG/LBP/dll)
-│   │   │   └── recognizer.py   # preprocess → fitur → klasifikasi
+│   │   │   ├── segmentation.py   # mask kulit YCrCb
+│   │   │   ├── features.py       # HOG, fitur kulit, fitur kandidat
+│   │   │   ├── detector.py       # sliding window HOG + SVM linear
+│   │   │   └── recognizer.py     # pipeline lengkap: kandidat -> re-ranker SVM RBF
 │   │   └── cards/
-│   │       ├── card_detection.py # deteksi kontur + koreksi perspektif
-│   │       ├── features.py     # crop sudut rank/suit, template/fitur
-│   │       └── recognizer.py   # prediksi 1 dari 52 kelas
+│   │       ├── card_detection.py
+│   │       ├── features.py
+│   │       └── recognizer.py
 │   ├── yolo/
-│   │   ├── detector.py         # inferensi YOLO (bbox, label, confidence)
-│   │   └── realtime.py         # webcam (bonus)
+│   │   ├── detector.py           # inferensi YOLO (bbox, label, confidence)
+│   │   └── realtime.py           # webcam (bonus)
 │   └── gui/
-│       ├── main_window.py      # pilih permasalahan + metode, tampilkan hasil & waktu
-│       ├── image_panel.py      # panel citra masukan & hasil antara
-│       └── webcam_window.py    # tampilan real-time
-│
+│       ├── main_window.py
+│       ├── image_panel.py
+│       └── webcam_window.py
 ├── scripts/
 │   ├── train_classic_rps.py
 │   ├── train_classic_cards.py
 │   ├── train_yolo.py
-│   └── evaluate.py             # evaluasi di test set: metrik, waktu, mAP
-│
-├── data/                       # ekstrak IF4073-Tugas4-Dataset.zip di sini
-├── models/{classic,yolo}/      # classifier, template, dan best.pt
-├── results/                    # confusion matrix, contoh benar/salah, tabel
-├── test_images/{rps,cards}/    # citra tambahan yang dicari sendiri
-└── docs/                       # laporan
+│   ├── tune_classic_rps.py
+│   ├── tune_yolo.py
+│   └── evaluate.py
+├── data/                         # dataset
+├── models/                       # model terlatih (classic/, yolo/)
+├── results/                      # metrik, confusion matrix, contoh prediksi, log training
+├── test_images/{rps,cards}/      # citra tambahan untuk pengujian mandiri
+└── docs/                         # laporan
 ```
