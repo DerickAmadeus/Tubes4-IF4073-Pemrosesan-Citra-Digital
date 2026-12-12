@@ -33,7 +33,7 @@ def parse_value(v: str):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--task", choices=TASKS, default="rps")
-    ap.add_argument("--model", default="yolo11s.pt")
+    ap.add_argument("--model", default="yolo11s.pt", help="nama bobot pretrained atau path .pt")
     ap.add_argument("--epochs", type=int, default=100)
     ap.add_argument("--imgsz", type=int, default=640)
     ap.add_argument("--batch", type=int, default=8)  # batch 16 kehabisan VRAM di GPU 4 GB
@@ -47,7 +47,8 @@ def main():
 
     data_yaml, out_path, fliplr = TASKS[args.task]
     extra = {k: parse_value(v) for k, v in (s.split("=", 1) for s in args.set)}
-    model = YOLO(str(config.MODELS_DIR / "yolo" / "pretrained" / args.model))
+    src = Path(args.model)  # path bobot yang ada (mis. lanjut dari model final) atau nama bobot pretrained
+    model = YOLO(str(src if src.exists() else config.MODELS_DIR / "yolo" / "pretrained" / args.model))
     model.train(
         **{
             "data": str(data_yaml),

@@ -108,3 +108,37 @@ naik konsisten di semua seed. Skor detektor tidak menambah di atas TTA.
 
 Konfigurasi v2 (final): detektor v1 + re-ranker top-50, PCA 128, C 3, latar 25 + flip TTA.
 Valid lewat pipeline lengkap: 0.790 tanpa TTA, 0.812 dengan TTA.
+
+## Analisis contoh salah di valid set (model v2)
+
+Model v2 salah pada 26 dari 138 citra valid. Jika kotak tangan diambil dari GT, gestur benar 92%,
+jadi sebagian besar kesalahan berasal dari pemilihan jendela, bukan klasifikasi gestur.
+Pada 17 dari 26 kesalahan, detektor sudah mengusulkan jendela yang tepat (IoU >= 0.5 terhadap GT persegi)
+dan re-ranker mengenali gesturnya dengan benar, tetapi jendela lain mendapat skor tangan lebih tinggi.
+
+| Pola | Contoh | Keterangan |
+|---|---|---|
+| Wajah terpilih | 00030, 00040, 00126, 00123 | wajah juga berwarna kulit dan HOG-nya mirip tangan |
+| Jendela mencakup wajah + tangan / badan | 00011, 00055, 00110, 00015 | jendela besar mendapat skor tangan tinggi |
+| Jendela hanya sebagian tangan / lengan | 00012, 00024, 00027, 00107, 00137 | bagian jari paper terbaca scissors, lengan terbaca scissors |
+| Gestur salah walau lokalisasi kena | 00075, 00128, 00135, 00138 | scissors dengan jari rapat terbaca rock |
+
+`valid_00050.jpg` tampaknya salah anotasi (tangan datar, label rock); klasik dan YOLO memprediksi paper.
+
+Perbaikan yang dicoba (parameter v2 tetap, tanpa tuning):
+
+| Perbaikan | Hasil valid | Keputusan |
+|---|---|---|
+| Skor tangan x (1 - fraksi kandidat yang tertutup wajah), wajah dari cascade LBP Viola-Jones (scikit-image) | 0.812 -> 0.819 (5 diperbaiki, 4 rusak), +137 ms | tidak dipakai: detektor wajah salah mendeteksi kepalan sebagai wajah dan kotaknya sering meleset |
+| Buang kandidat dengan IoU >= 0.5 terhadap wajah | 0.812 -> 0.812 | tidak dipakai: jendela wajah lebih besar dari kotak wajah (IoU 0.42-0.45) |
+| Voting gestur dari jendela yang bertumpuk dengan jendela terbaik | 0.790 (pusat saling masuk), 0.804 (IoU >= 0.3) | tidak dipakai |
+| Hard negative mining re-ranker di train (jendela latar yang diklasifikasikan tangan), 3 seed | rata-rata 0.829 -> 0.826 | tidak dipakai: hanya ~150 hard negative karena re-ranker sudah hampir hafal train |
+| Augmentasi rotasi untuk tangan horizontal | tidak dicoba | proporsi kotak lebar di train (46%) dan valid (48%) sama, akurasi kotak lebar 0.818 vs 0.806 |
+
+Kesimpulan: kesalahan tersisa adalah masalah generalisasi re-ranker ke latar yang belum pernah dilihat
+(483 citra train). Model v2 dipertahankan.
+
+## Reproduksi model final
+
+`uv run scripts/train_classic_rps.py` dari nol (detektor + re-ranker, seed 0) menghasilkan model yang identik dengan
+`models/classic/rps_classic.joblib`: bobot detektor dan probabilitas re-ranker sama persis, valid 0.812. Log: `train_log.txt`.

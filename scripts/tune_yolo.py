@@ -25,6 +25,10 @@ VARIANTS = {
     "26s_640": (8, ["--model", "yolo26s.pt"]),
     "s_640_e150": (8, ["--epochs", "150", "--patience", "40"]),
     "s_640_aug": (8, ["--set", "degrees=10", "mixup=0.1", "scale=0.6"]),
+    # putaran 2: lanjut dari model final v2 (YOLO26s), dan gabungan setting terbaik putaran 1
+    "26s_ft_best": (8, ["--model", "rps_yolo26s_v2.pt"]),  # salinan model final v2 di pretrained/
+    "26s_aug_e150": (8, ["--model", "yolo26s.pt", "--epochs", "150", "--patience", "40",
+                         "--set", "degrees=10", "mixup=0.1", "scale=0.6"]),
 }
 OUT_CSV = config.RESULTS_DIR / "rps" / "yolo" / "tuning.csv"
 FIELDS = ["name", "args", "batch", "imgsz", "valid_acc", "valid_conf", "valid_mAP50", "valid_mAP50-95", "weights"]
