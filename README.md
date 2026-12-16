@@ -10,7 +10,8 @@ Aplikasi pengenalan objek untuk dua permasalahan, masing-masing diselesaikan den
 - Python 3.14 (dipasang otomatis oleh uv dari `.python-version`)
 - [uv](https://docs.astral.sh/uv/) sebagai package manager
 - Library utama (versi persis ada di `uv.lock`): opencv-python 5.1, numpy 2.5, scikit-image 0.26,
-  scikit-learn 1.9, matplotlib 3.11, ultralytics 8.4, torch 2.14.1 + torchvision 0.29.1 (CUDA 12.6)
+  scikit-learn 1.9, matplotlib 3.11, ultralytics 8.4, torch 2.14.1 + torchvision 0.29.1 (CUDA 12.6),
+  PySide6 6.12 (GUI), pygrabber 0.2 (khusus Windows, membaca nama kamera DirectShow)
 - GPU opsional. torch CUDA 12.6 butuh driver NVIDIA >= 560; tanpa GPU semua tetap jalan di CPU.
 
 Model yang dipakai (sudah ada di repo, tidak perlu training ulang):
@@ -48,7 +49,19 @@ data/
 uv run main.py
 ```
 
-> Belum diimplementasikan.
+- **Permasalahan**: Batu-Gunting-Kertas atau Kartu Remi.
+- **Metode**: Klasik, YOLO, atau Bandingkan (keduanya berdampingan). Tiap panel menampilkan bbox, label,
+  confidence, dan waktu inferensi; metode klasik juga menampilkan tahapan pemrosesannya (klik untuk memperbesar).
+- **Input foto**: tombol *Buka foto* / *Buka folder*, seret & lepas ke jendela, atau tempel gambar (Ctrl+V).
+  Tombol ◀ ▶ (atau ← →) menelusuri foto lain di folder yang sama. Untuk foto dari dataset/`test_images`,
+  label aslinya ditampilkan dan permasalahan dipilih otomatis sesuai folder.
+- **Input kamera**: pilih kamera dari dropdown (nama perangkat; kamera fisik dipilih lebih dulu daripada virtual cam
+  seperti OBS/Elgato). Kamera bisa diganti saat menyala lewat dropdown atau tombol `C`; ⟳ memindai ulang
+  (mis. setelah mencolok webcam USB). *Tampilan cermin* hanya membalik tampilan (model tetap menerima citra asli).
+  *Ambil foto* (Spasi) membekukan frame lalu menganalisisnya seperti foto biasa.
+- Slider *Ambang confidence YOLO* menyaring deteksi YOLO tanpa inferensi ulang.
+  *Simpan hasil* (Ctrl+S) menyimpan citra beranotasi (default ke `results/gui/`).
+- Model dimuat di latar saat aplikasi dibuka; klasik & YOLO berjalan di thread terpisah sehingga GUI tetap responsif.
 
 ### Evaluasi test set
 
@@ -133,9 +146,11 @@ Tubes 4/
 │   │   ├── detector.py           # inferensi YOLO (bbox, label, confidence)
 │   │   └── realtime.py           # webcam (bonus)
 │   └── gui/
-│       ├── main_window.py
-│       ├── image_panel.py
-│       └── webcam_window.py
+│       ├── main_window.py        # jendela utama: sidebar, input foto/kamera, simpan hasil
+│       ├── image_panel.py        # tampilan citra + overlay bbox, panel hasil, tahapan klasik
+│       ├── predictor.py          # muat model & seragamkan keluaran klasik / YOLO
+│       ├── workers.py            # thread kamera & inferensi
+│       └── style.py              # tema gelap
 ├── scripts/
 │   ├── train_classic_rps.py
 │   ├── train_classic_cards.py
