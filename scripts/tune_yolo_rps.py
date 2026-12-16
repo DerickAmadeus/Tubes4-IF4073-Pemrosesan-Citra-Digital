@@ -1,7 +1,7 @@
 """Tuning YOLO RPS: latih beberapa varian, bandingkan di valid set (bukan test).
 
 Hasil: results/rps/yolo/tuning.csv
-Contoh: uv run scripts/tune_yolo.py
+Contoh: uv run scripts/tune_yolo_rps.py
 """
 
 import csv

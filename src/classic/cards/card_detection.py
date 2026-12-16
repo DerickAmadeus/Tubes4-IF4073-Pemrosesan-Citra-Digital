@@ -169,6 +169,37 @@ def _order_quad_portrait(pts: np.ndarray) -> np.ndarray:
     return pts
 
 
+def _refine_quad(small: np.ndarray, quad: np.ndarray, margin: float = 0.12) -> np.ndarray:
+    """Tahap warp kedua: warp longgar (dengan margin) dari quad awal, cari ulang tepi kertas kartu di sana,
+    lalu kembalikan quad yang lebih pas. Jika hasilnya tidak masuk akal, quad awal dipakai."""
+    from .features import paper_mask
+
+    mx, my = round(CARD_W * margin), round(CARD_H * margin)
+    W, H = CARD_W + 2 * mx, CARD_H + 2 * my
+    dst = np.array([[mx, my], [mx + CARD_W - 1, my], [mx + CARD_W - 1, my + CARD_H - 1], [mx, my + CARD_H - 1]],
+                   dtype=np.float32)
+    M = cv2.getPerspectiveTransform(quad, dst)
+    loose = cv2.warpPerspective(small, M, (W, H), borderMode=cv2.BORDER_REPLICATE)
+
+    paper = cv2.morphologyEx(paper_mask(loose), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    paper = _fill_holes(cv2.morphologyEx(paper, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)))
+    _, labels = cv2.connectedComponents(paper)
+    c = labels[H // 2, W // 2]  # komponen kertas yang memuat pusat kartu
+    if c == 0:
+        return quad
+    contours, _ = cv2.findContours((labels == c).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    rect = cv2.minAreaRect(max(contours, key=cv2.contourArea))
+    rw, rh = rect[1]
+    if min(rw, rh) < 1:
+        return quad
+    area_ratio = rw * rh / (CARD_W * CARD_H)
+    aspect = max(rw, rh) / min(rw, rh)
+    if not (0.75 <= area_ratio <= 1.12 and 1.25 <= aspect <= 1.65):
+        return quad  # kertas menyatu dengan latar terang / kartu terpotong
+    q = _order_quad_portrait(cv2.boxPoints(rect))
+    return cv2.perspectiveTransform(q[None], np.linalg.inv(M))[0].astype(np.float32)
+
+
 def _extract_corners(warped: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Potong pojok kiri-atas dan pojok kanan-bawah (diputar 180°) dari kartu 200x300."""
     tl = warped[CORNER_Y1:CORNER_Y2, CORNER_X1:CORNER_X2].copy()
@@ -177,8 +208,12 @@ def _extract_corners(warped: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return tl, br
 
 
-def detect_card(img: np.ndarray) -> CardDetection | None:
-    """Deteksi satu kartu utuh pada citra BGR dan lakukan perspective warp."""
+def detect_card(img: np.ndarray, refine: bool = False, min_rect: float = 0.80, fb_rect: float = 0.68,
+                aspect_max: float = 1.68) -> CardDetection | None:
+    """Deteksi satu kartu utuh pada citra BGR dan lakukan perspective warp.
+    refine=True menambahkan warp tahap kedua yang menyelaraskan ulang tepi kartu (_refine_quad).
+    min_rect / fb_rect: rektangularitas minimum mask utama / fallback; aspect_max: rasio sisi kartu maksimum
+    (kartu pada dataset sintetis bisa teregang hingga ~1.9)."""
     small, scale = _resize_for_work(img)
     gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
     sat = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)[:, :, 1]
@@ -188,10 +223,10 @@ def detect_card(img: np.ndarray) -> CardDetection | None:
         _primary_masks(small),
         gray,
         sat,
-        min_rect=0.80,
+        min_rect=min_rect,
         max_area=0.60,
         aspect_min=1.18,
-        aspect_max=1.68,
+        aspect_max=aspect_max,
     )
 
     # Tahap 2: Fallback (std_plus_adaptive untuk latar kerikil / gradasi)
@@ -200,16 +235,18 @@ def detect_card(img: np.ndarray) -> CardDetection | None:
             _fallback_masks(small),
             gray,
             sat,
-            min_rect=0.68,
+            min_rect=fb_rect,
             max_area=0.60,
             aspect_min=1.18,
-            aspect_max=1.68,
+            aspect_max=aspect_max,
         )
 
     if best_rect is None:
         return None
 
     quad_small = _order_quad_portrait(cv2.boxPoints(best_rect))
+    if refine:
+        quad_small = _refine_quad(small, quad_small)
     dst = np.array(
         [[0, 0], [CARD_W - 1, 0], [CARD_W - 1, CARD_H - 1], [0, CARD_H - 1]],
         dtype=np.float32,

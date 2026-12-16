@@ -57,7 +57,7 @@ def build_cache(det, path):
     return tr, va
 
 
-def run_config(tr, va, top_k, C, n_pca, n_bg, seed=1, return_probs=False):
+def run_config(tr, va, top_k, C, n_pca, n_bg, seed=1, return_probs=False, gamma_mult=1.0):
     warnings.filterwarnings("ignore")
     rng = random.Random(seed)
     X, y = [], []
@@ -74,12 +74,20 @@ def run_config(tr, va, top_k, C, n_pca, n_bg, seed=1, return_probs=False):
             y.append(BG)
     X, y = np.array(X), np.array(y)
     t = time.time()
-    model = make_pipeline(StandardScaler(), PCA(n_pca, random_state=0),
-                          SVC(C=C, probability=True, random_state=0)).fit(X, y)
+    if gamma_mult == 1.0:
+        model = make_pipeline(StandardScaler(), PCA(n_pca, random_state=0),
+                              SVC(C=C, probability=True, random_state=0)).fit(X, y)
+    else:
+        # gamma = gamma_mult x nilai gamma="scale" (1 / (n_fitur * var)) pada keluaran PCA
+        scaler = StandardScaler().fit(X)
+        pca = PCA(n_pca, random_state=0).fit(scaler.transform(X))
+        Z = pca.transform(scaler.transform(X))
+        svc = SVC(C=C, gamma=gamma_mult / (Z.shape[1] * Z.var()), probability=True, random_state=0).fit(Z, y)
+        model = make_pipeline(scaler, pca, svc)
     fit_s = time.time() - t
     probs = [model.predict_proba(d["cand"][:top_k]) for d in va]
     acc, loc = score(probs, va)
-    row = dict(top_k=top_k, C=C, pca=n_pca, bg_per_image=n_bg, seed=seed, n_train=len(y),
+    row = dict(top_k=top_k, C=C, pca=n_pca, bg_per_image=n_bg, gamma_mult=gamma_mult, seed=seed, n_train=len(y),
                valid_acc=acc, valid_loc=loc, fit_s=round(fit_s))
     return (row, probs) if return_probs else row
 
@@ -123,6 +131,8 @@ def main():
     ap.add_argument("--cache", default=str(ROOT / ".cache" / "rps_rerank_cache.joblib"))
     ap.add_argument("--out", default=str(config.RESULTS_DIR / "rps" / "classic" / "tuning_reranker.csv"))
     ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--gamma-study", action="store_true",
+                    help="konfigurasi v2 dengan gamma 0.5x / 1x / 2x / 4x dari 'scale', 3 seed")
     ap.add_argument("--seeds", type=int, nargs="*", default=None,
                     help="mode studi seed: evaluasi konfigurasi terbaik pada beberapa seed")
     args = ap.parse_args()
@@ -131,6 +141,20 @@ def main():
     t = time.time()
     tr, va = build_cache(det, Path(args.cache))
     print(f"cache siap ({time.time() - t:.0f} s)", flush=True)
+
+    if args.gamma_study:
+        jobs_list = [(g, s) for g in (0.5, 1.0, 2.0, 4.0) for s in (1, 2, 3)]
+        rows = joblib.Parallel(n_jobs=args.jobs, verbose=10, max_nbytes="100K")(
+            joblib.delayed(run_config)(tr, va, 50, 3, 128, 25, seed=s, gamma_mult=g) for g, s in jobs_list)
+        out = Path(args.out).with_name("tuning_reranker_gamma.csv")
+        with open(out, "w", newline="") as f:
+            w = csv.DictWriter(f, rows[0].keys())
+            w.writeheader()
+            w.writerows(rows)
+        for g in (0.5, 1.0, 2.0, 4.0):
+            accs = [r["valid_acc"] for r in rows if r["gamma_mult"] == g]
+            print(f"gamma x{g}: {' / '.join(f'{a:.3f}' for a in accs)}  rata-rata {np.mean(accs):.4f}")
+        return
 
     if args.seeds:
         configs = [(50, 3, 128, 25), (50, 3, 128, 40), (50, 10, 128, 25), (50, 3, 256, 40), (30, 3, 256, 25)]

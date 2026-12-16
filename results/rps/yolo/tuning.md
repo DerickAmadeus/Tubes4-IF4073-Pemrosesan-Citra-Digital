@@ -2,7 +2,7 @@
 
 Semua varian dilatih di train set dengan seed 0, `fliplr=0.5`, pretrained COCO, lalu dinilai pada valid set (138 citra).
 Akurasi = top-1 (deteksi dengan confidence tertinggi), conf threshold dipilih pada valid set (semua varian: 0.05).
-Skrip: `scripts/tune_yolo.py`, data mentah: `tuning.csv`.
+Skrip: `scripts/tune_yolo_rps.py`, data mentah: `tuning.csv`.
 
 | Varian | Perubahan dari baseline | Batch | Valid acc | mAP50 | mAP50-95 |
 |---|---|---|---|---|---|

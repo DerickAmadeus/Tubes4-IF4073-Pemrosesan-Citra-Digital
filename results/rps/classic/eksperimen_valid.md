@@ -109,6 +109,20 @@ naik konsisten di semua seed. Skor detektor tidak menambah di atas TTA.
 Konfigurasi v2 (final): detektor v1 + re-ranker top-50, PCA 128, C 3, latar 25 + flip TTA.
 Valid lewat pipeline lengkap: 0.790 tanpa TTA, 0.812 dengan TTA.
 
+### Gamma RBF re-ranker (3 seed, tanpa TTA)
+`uv run scripts/tune_classic_rps.py --gamma-study`, hasil di `tuning_reranker_gamma.csv`.
+Konfigurasi v2 (top-50, C 3, PCA 128, latar 25). Gamma dinyatakan sebagai kelipatan `gamma="scale"`
+(1 / (n_fitur x varians keluaran PCA)).
+
+| gamma | Akurasi per seed | Rata-rata | Waktu fit |
+|---|---|---|---|
+| 0.5x | 0.754 / 0.732 / 0.754 | 0.746 | ~255 s |
+| **1x (`scale`, v2)** | **0.826 / 0.797 / 0.804** | **0.809** | ~310 s |
+| 2x | 0.819 / 0.804 / 0.804 | 0.809 | ~560 s |
+| 4x | 0.775 / 0.775 / 0.775 | 0.775 | ~1900 s |
+
+Gamma default sudah optimal (2x sama akurasinya tetapi fit ~2x lebih lama), sehingga model v2 tidak diubah.
+
 ## Analisis contoh salah di valid set (model v2)
 
 Model v2 salah pada 26 dari 138 citra valid. Jika kotak tangan diambil dari GT, gestur benar 92%,

@@ -4,6 +4,18 @@ from skimage.feature import hog
 
 RANK_SIZE = (32, 48)  # (width, height)
 SUIT_SIZE = (32, 32)  # (width, height)
+PAPER_S_MAX, PAPER_V_MIN = 70, 140  # piksel "kertas kartu": saturasi rendah & terang (HSV OpenCV)
+
+
+def paper_mask(img_bgr: np.ndarray) -> np.ndarray:
+    hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
+    return cv2.inRange(hsv, (0, 0, PAPER_V_MIN), (180, PAPER_S_MAX, 255))
+
+
+def corner_quality(corner_bgr: np.ndarray) -> float:
+    """Fraksi piksel kertas pada crop pojok. Pojok yang benar ~0.6-0.9; pojok yang meleset ke latar
+    (bata, karpet, kayu) jauh lebih rendah sehingga bisa diberi bobot kecil saat menggabungkan dua pojok."""
+    return float(np.count_nonzero(paper_mask(corner_bgr))) / max(corner_bgr.shape[0] * corner_bgr.shape[1], 1)
 
 
 def _binarize_ink(patch_bgr: np.ndarray) -> np.ndarray:
