@@ -1,8 +1,8 @@
 {
   "n_test": 520,
-  "accuracy": 0.801923076923077,
-  "macro_f1": 0.849012461996208,
-  "n_tidak_terdeteksi": 65,
-  "waktu_ms_mean": 40.54240384273446,
-  "waktu_ms_median": 36.534300073981285
+  "accuracy": 0.8826923076923077,
+  "macro_f1": 0.9099746193517225,
+  "n_tidak_terdeteksi": 37,
+  "waktu_ms_mean": 69.76426115386577,
+  "waktu_ms_median": 63.76489999820478
 }

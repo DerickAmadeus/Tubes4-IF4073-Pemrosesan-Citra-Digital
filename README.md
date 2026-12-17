@@ -10,7 +10,8 @@ Aplikasi pengenalan objek untuk dua permasalahan, masing-masing diselesaikan den
 - Python 3.14 (dipasang otomatis oleh uv dari `.python-version`)
 - [uv](https://docs.astral.sh/uv/) sebagai package manager
 - Library utama (versi persis ada di `uv.lock`): opencv-python 5.1, numpy 2.5, scikit-image 0.26,
-  scikit-learn 1.9, matplotlib 3.11, ultralytics 8.4, torch 2.14.1 + torchvision 0.29.1 (CUDA 12.6)
+  scikit-learn 1.9, matplotlib 3.11, ultralytics 8.4, torch 2.14.1 + torchvision 0.29.1 (CUDA 12.6),
+  PySide6 6.12 (GUI), pygrabber 0.2 (khusus Windows, membaca nama kamera DirectShow)
 - GPU opsional. torch CUDA 12.6 butuh driver NVIDIA >= 560; tanpa GPU semua tetap jalan di CPU.
 
 Model yang dipakai (sudah ada di repo, tidak perlu training ulang):
@@ -19,7 +20,7 @@ Model yang dipakai (sudah ada di repo, tidak perlu training ulang):
 |---|---|
 | `models/classic/rps_classic.joblib` | Metode klasik RPS: detektor HOG + SVM linear, re-ranker SVM RBF, flip TTA |
 | `models/yolo/rps_best.pt` | YOLO26s (pretrained COCO) hasil fine-tuning pada train set RPS |
-| `models/classic/cards_classic.joblib` | Metode klasik Cards: deteksi kontur + warp 200x300, fitur pojok (HOG + biner + warna), SVM RBF terpisah untuk Rank (13) & Suit (4) |
+| `models/classic/cards_classic.joblib` | Metode klasik Cards: deteksi kontur + warp 200x300 (dengan refine), fitur dua pojok (HOG + biner + warna), SVM RBF terpisah untuk Rank (13) & Suit (4), fusi pojok berbobot kualitas |
 | `models/yolo/cards_best.pt` | ... |
 
 ## Instalasi
@@ -48,7 +49,19 @@ data/
 uv run main.py
 ```
 
-> Belum diimplementasikan.
+- **Permasalahan**: Batu-Gunting-Kertas atau Kartu Remi.
+- **Metode**: Klasik, YOLO, atau Bandingkan (keduanya berdampingan). Tiap panel menampilkan bbox, label,
+  confidence, dan waktu inferensi; metode klasik juga menampilkan tahapan pemrosesannya (klik untuk memperbesar).
+- **Input foto**: tombol *Buka foto* / *Buka folder*, seret & lepas ke jendela, atau tempel gambar (Ctrl+V).
+  Tombol ◀ ▶ (atau ← →) menelusuri foto lain di folder yang sama. Untuk foto dari dataset/`test_images`,
+  label aslinya ditampilkan dan permasalahan dipilih otomatis sesuai folder.
+- **Input kamera**: pilih kamera dari dropdown (nama perangkat; kamera fisik dipilih lebih dulu daripada virtual cam
+  seperti OBS/Elgato). Kamera bisa diganti saat menyala lewat dropdown atau tombol `C`; ⟳ memindai ulang
+  (mis. setelah mencolok webcam USB). *Tampilan cermin* hanya membalik tampilan (model tetap menerima citra asli).
+  *Ambil foto* (Spasi) membekukan frame lalu menganalisisnya seperti foto biasa.
+- Slider *Ambang confidence YOLO* menyaring deteksi YOLO tanpa inferensi ulang.
+  *Simpan hasil* (Ctrl+S) menyimpan citra beranotasi (default ke `results/gui/`).
+- Model dimuat di latar saat aplikasi dibuka; klasik & YOLO berjalan di thread terpisah sehingga GUI tetap responsif.
 
 ### Evaluasi test set
 
@@ -79,7 +92,7 @@ Hanya train set yang dipakai untuk melatih; valid set untuk memilih parameter/ch
 ```bash
 uv run scripts/train_classic_rps.py                          # detektor + re-ranker, ~25 menit di CPU (hasil identik dengan model di repo)
 uv run scripts/train_classic_rps.py --reuse-detector         # re-ranker saja, detektor dari model yang ada (~8 menit)
-uv run scripts/train_classic_cards.py                        # deteksi + warp + SVM RBF Rank & Suit cards
+uv run scripts/train_classic_cards.py                        # deteksi + warp + SVM RBF Rank & Suit cards, ~18 menit di CPU (default = konfigurasi final)
 uv run scripts/train_yolo.py --task rps --model yolo26s.pt   # ~42 menit di RTX 3050 Ti (100 epoch)
 uv run scripts/train_yolo.py --task rps --model models/yolo/rps_best.pt --out none   # lanjut dari bobot yang ada
 uv run scripts/train_yolo.py --task cards --model yolo11s.pt # BELOM
@@ -91,8 +104,10 @@ Hyperparameter tuning (semua dinilai di valid set):
 
 ```bash
 uv run scripts/tune_classic_rps.py --jobs 8   # grid re-ranker klasik, hasil di results/rps/classic/
+uv run scripts/tune_classic_rps.py --gamma-study   # gamma RBF re-ranker (3 seed), hasil di results/rps/classic/tuning_reranker_gamma.csv
 uv run scripts/tune_classic_cards_det.py --jobs 4   # grid deteksi klasik cards, hasil di results/cards/classic/tuning_det.csv
-uv run scripts/tune_yolo.py                   # 5 varian YOLO (~5 jam), hasil di results/rps/yolo/tuning.csv
+uv run scripts/tune_classic_cards_clf.py --stage {fusion,grid,det,aug}   # fusi pojok, SVM, deteksi, augmentasi cards
+uv run scripts/tune_yolo_rps.py               # 5 varian YOLO (~5 jam), hasil di results/rps/yolo/tuning.csv
 uv run scripts/tune_yolo_cards.py                   # varian YOLO Cards, hasil di results/cards/yolo/tuning.csv
 ```
 
@@ -102,10 +117,11 @@ uv run scripts/tune_yolo_cards.py                   # varian YOLO Cards, hasil d
 |---|---|---|---|---|---|---|
 | Rock-paper-scissors | Klasik (CPU) | 0.797 | 0.796 | - | - | ~646 ms |
 | Rock-paper-scissors | YOLO26s (GPU / CPU) | 0.928 | 0.934 | 0.906 | 0.628 | ~30 ms / ~113 ms |
-| Playing-cards | Klasik (CPU) | 0.802 | 0.849 | - | - | ~41 ms |
+| Playing-cards | Klasik (CPU) | 0.883 | 0.910 | - | - | ~70 ms |
 | Playing-cards | YOLO26s (GPU / CPU) | 1.000 | 1.000 | 1.000 | 1.000 | ~17 ms / ~145 ms |
 
-Detail: [results/rps/ringkasan.md](results/rps/ringkasan.md).
+Detail: [results/rps/ringkasan.md](results/rps/ringkasan.md), tuning klasik Cards di
+[results/cards/classic/eksperimen_valid.md](results/cards/classic/eksperimen_valid.md).
 
 ## Struktur folder
 
@@ -133,16 +149,20 @@ Tubes 4/
 │   │   ├── detector.py           # inferensi YOLO (bbox, label, confidence)
 │   │   └── realtime.py           # webcam (bonus)
 │   └── gui/
-│       ├── main_window.py
-│       ├── image_panel.py
-│       └── webcam_window.py
+│       ├── main_window.py        # jendela utama: sidebar, input foto/kamera, simpan hasil
+│       ├── image_panel.py        # tampilan citra + overlay bbox, panel hasil, tahapan klasik
+│       ├── predictor.py          # muat model & seragamkan keluaran klasik / YOLO
+│       ├── workers.py            # thread kamera & inferensi
+│       └── style.py              # tema gelap
 ├── scripts/
 │   ├── train_classic_rps.py
 │   ├── train_classic_cards.py
 │   ├── train_yolo.py
 │   ├── tune_classic_rps.py
 │   ├── tune_classic_cards_det.py
-│   ├── tune_yolo.py
+│   ├── tune_classic_cards_clf.py
+│   ├── tune_yolo_rps.py
+│   ├── tune_yolo_cards.py
 │   └── evaluate.py
 ├── data/                         # dataset
 ├── models/                       # model terlatih (classic/, yolo/)
