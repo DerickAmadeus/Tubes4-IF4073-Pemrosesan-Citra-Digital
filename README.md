@@ -21,7 +21,8 @@ Model yang dipakai (sudah ada di repo, tidak perlu training ulang):
 | `models/classic/rps_classic.joblib` | Metode klasik RPS: detektor HOG + SVM linear, re-ranker SVM RBF, flip TTA |
 | `models/yolo/rps_best.pt` | YOLO26s (pretrained COCO) hasil fine-tuning pada train set RPS |
 | `models/classic/cards_classic.joblib` | Metode klasik Cards: deteksi kontur + warp 200x300 (dengan refine), fitur dua pojok (HOG + biner + warna), SVM RBF terpisah untuk Rank (13) & Suit (4), fusi pojok berbobot kualitas |
-| `models/yolo/cards_best.pt` | ... |
+| `models/yolo/cards_occ_best.pt` | YOLO11s (pretrained COCO) hasil fine-tuning pada train set Cards yang diaugmentasi: tengah kartu ditutup atau ditukar dengan kartu kelas lain, supaya model membaca indeks pojok (dipakai GUI & evaluasi) |
+| `models/yolo/cards_best.pt` | YOLO11s versi pertama tanpa augmentasi tengah kartu (pembanding; akurasi valid turun ke 0.321 bila tengah kartu ditutup) |
 
 ## Instalasi
 
@@ -95,7 +96,8 @@ uv run scripts/train_classic_rps.py --reuse-detector         # re-ranker saja, d
 uv run scripts/train_classic_cards.py                        # deteksi + warp + SVM RBF Rank & Suit cards, ~18 menit di CPU (default = konfigurasi final)
 uv run scripts/train_yolo.py --task rps --model yolo26s.pt   # ~42 menit di RTX 3050 Ti (100 epoch)
 uv run scripts/train_yolo.py --task rps --model models/yolo/rps_best.pt --out none   # lanjut dari bobot yang ada
-uv run scripts/train_yolo.py --task cards --model yolo11s.pt # BELOM
+uv run scripts/make_cards_occ.py                             # dataset augmentasi tengah kartu ke data/playing-cards-occ/ (~12 menit, ~2.6 GB, tidak di-git)
+uv run scripts/train_yolo.py --task cards --data data/playing-cards-occ/data.yaml --epochs 30 --name cards_occ --out models/yolo/cards_occ_best.pt --set optimizer=AdamW lr0=0.000179   # ~70 menit di RTX 3050 Ti
 ```
 
 Bobot pretrained (`yolo26s.pt`, `yolo11s.pt`, dst.) diunduh otomatis ke `models/yolo/pretrained/`.
@@ -118,7 +120,7 @@ uv run scripts/tune_yolo_cards.py                   # varian YOLO Cards, hasil d
 | Rock-paper-scissors | Klasik (CPU) | 0.797 | 0.796 | - | - | ~646 ms |
 | Rock-paper-scissors | YOLO26s (GPU / CPU) | 0.928 | 0.934 | 0.906 | 0.628 | ~30 ms / ~113 ms |
 | Playing-cards | Klasik (CPU) | 0.883 | 0.910 | - | - | ~70 ms |
-| Playing-cards | YOLO26s (GPU / CPU) | 1.000 | 1.000 | 1.000 | 1.000 | ~17 ms / ~145 ms |
+| Playing-cards | YOLO11s (GPU / CPU) | 1.000 | 1.000 | 1.000 | 1.000 | ~24 ms / ~138 ms |
 
 Detail: [results/rps/ringkasan.md](results/rps/ringkasan.md), tuning klasik Cards di
 [results/cards/classic/eksperimen_valid.md](results/cards/classic/eksperimen_valid.md).
@@ -158,6 +160,7 @@ Tubes 4/
 │   ├── train_classic_rps.py
 │   ├── train_classic_cards.py
 │   ├── train_yolo.py
+│   ├── make_cards_occ.py         # augmentasi tengah kartu (tutup/tukar) untuk YOLO Cards
 │   ├── tune_classic_rps.py
 │   ├── tune_classic_cards_det.py
 │   ├── tune_classic_cards_clf.py
