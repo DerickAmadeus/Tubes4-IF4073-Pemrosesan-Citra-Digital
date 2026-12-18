@@ -16,7 +16,7 @@ RPS_YOLO_MODEL = MODELS_DIR / "yolo" / "rps_best.pt"
 # Playing cards
 CARDS_DIR = DATA_DIR / "playing-cards"
 CARDS_DATA_YAML = CARDS_DIR / "data.yaml"
-CARDS_YOLO_MODEL = MODELS_DIR / "yolo" / "cards_best.pt"
+CARDS_YOLO_MODEL = MODELS_DIR / "yolo" / "cards_occ_best.pt"  # versi pertama: cards_best.pt
 
 CARDS_CLASSIC_MODEL = MODELS_DIR / "classic" / "cards_classic.joblib"
 CARDS_CLASSES = sorted(

@@ -6,6 +6,9 @@ __pycache__/
 # data/*
 # !data/.gitkeep
 
+# dataset turunan, dibuat ulang dengan scripts/make_cards_occ.py
+data/playing-cards-occ/
+
 # bobot pretrained & folder run Ultralytics (best.pt tetap di-commit di models/yolo/)
 models/yolo/pretrained/
 results/yolo_runs/
